@@ -1,0 +1,9 @@
+part_number,manufacturer,quantity
+STM32F103C8,STMicroelectronics,2
+STM32F401CCU6,STMicroelectronics,1
+LM7805,Texas Instruments,2
+LM1117-3.3,Texas Instruments,3
+LM358,Texas Instruments,2
+MPU6050,TDK InvenSense,1
+IRLZ44N,Infineon,2
+BME280,Bosch,1
