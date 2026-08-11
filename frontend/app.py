@@ -5,16 +5,16 @@ import plotly.express as px
 
 
 # ============================================================
-# CONFIG
+# CONFIGURATION
 # ============================================================
 
 BACKEND_URL = "http://127.0.0.1:8000"
 
-
 st.set_page_config(
     page_title="BOM Guardian AI",
     page_icon="🛡️",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
 
@@ -29,53 +29,63 @@ st.markdown("""
     padding-top: 1rem;
 }
 
+/* Hero */
 .hero {
-    padding: 30px;
-    border-radius: 15px;
-    background: linear-gradient(
-        135deg,
-        #111827,
-        #1e3a8a
-    );
+    padding: 32px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, #111827, #1e3a8a);
     color: white;
     margin-bottom: 25px;
 }
 
 .hero h1 {
-    font-size: 42px;
+    font-size: 44px;
+    font-weight: 800;
     margin-bottom: 5px;
 }
 
 .hero p {
     font-size: 18px;
     color: #dbeafe;
+    margin-bottom: 0;
 }
 
-.metric-card {
-    padding: 20px;
+/* Section headings */
+.section-title {
+    font-size: 28px;
+    font-weight: 750;
+}
+
+/* Priority cards */
+.priority-card {
+    padding: 18px;
     border-radius: 12px;
-    background-color: #f8fafc;
     border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    margin-bottom: 10px;
+}
+
+/* Footer */
+.footer {
     text-align: center;
-}
-
-.risk-high {
-    color: #dc2626;
-    font-weight: bold;
-}
-
-.risk-medium {
-    color: #d97706;
-    font-weight: bold;
-}
-
-.risk-low {
-    color: #16a34a;
-    font-weight: bold;
+    color: #94a3b8;
+    padding: 30px 0 10px;
+    font-size: 13px;
 }
 
 </style>
 """, unsafe_allow_html=True)
+
+
+# ============================================================
+# SESSION STATE
+# ============================================================
+
+if "analysis_result" not in st.session_state:
+    st.session_state.analysis_result = None
+
+if "uploaded_filename" not in st.session_state:
+    st.session_state.uploaded_filename = None
 
 
 # ============================================================
@@ -86,24 +96,62 @@ with st.sidebar:
 
     st.title("🛡️ BOM Guardian AI")
 
-    st.caption("BOM Risk Analyzer")
+    st.caption(
+        "AI-powered BOM risk and "
+        "component intelligence"
+    )
 
     st.divider()
 
     uploaded_file = st.file_uploader(
         "📤 Upload BOM CSV",
-        type=["csv"]
+        type=["csv"],
+        help="Upload a CSV containing your electronic components."
     )
 
     st.divider()
 
-    st.markdown("### System")
+    st.subheader("⚙️ System")
 
-    st.success("Frontend Ready")
+    try:
 
-    st.info(
-        "Upload your BOM CSV to analyze "
-        "component risk and substitutes."
+        response = requests.get(
+            f"{BACKEND_URL}/",
+            timeout=3
+        )
+
+        if response.status_code == 200:
+            st.success("🟢 Backend Online")
+        else:
+            st.warning("🟡 Backend Responding")
+
+    except requests.exceptions.RequestException:
+
+        st.error("🔴 Backend Offline")
+
+        st.caption(
+            "Start FastAPI with:"
+        )
+
+        st.code(
+            "uvicorn app:app --reload",
+            language="powershell"
+        )
+
+    st.divider()
+
+    st.subheader("ℹ️ About")
+
+    st.caption(
+        "BOM Guardian analyzes electronic components "
+        "for procurement risk, identifies high-risk "
+        "parts and recommends potential substitutes."
+    )
+
+    st.divider()
+
+    st.caption(
+        "AI Domain-X Challenge 2026"
     )
 
 
@@ -126,31 +174,43 @@ component risk prediction and substitute recommendation.
 
 
 # ============================================================
+# UPLOAD SECTION
+# ============================================================
+
+st.header("📤 Upload Bill of Materials")
+
+st.write(
+    "Upload your electronic component BOM to identify "
+    "procurement risks and potential alternatives."
+)
+
+
+# ============================================================
 # WAIT FOR FILE
 # ============================================================
 
 if uploaded_file is None:
 
     st.info(
-        "👈 Upload a BOM CSV from the sidebar to begin analysis."
+        "👈 Upload a BOM CSV from the sidebar to begin."
     )
 
-    st.markdown("### Expected CSV format")
+    st.subheader("Expected BOM Format")
 
     example = pd.DataFrame({
         "part_number": [
             "STM32F103C8",
-            "STM32F103CBT6",
-            "GD32F103CBT6"
+            "LM7805",
+            "ESP32-WROOM"
         ],
         "manufacturer": [
             "STMicroelectronics",
-            "STMicroelectronics",
-            "GigaDevice"
+            "Texas Instruments",
+            "Espressif"
         ],
         "quantity": [
             2,
-            1,
+            5,
             3
         ]
     })
@@ -165,26 +225,63 @@ if uploaded_file is None:
 
 
 # ============================================================
-# PREVIEW UPLOADED BOM
+# SAVE FILE INFO
 # ============================================================
 
-st.subheader("📋 Uploaded BOM")
+st.session_state.uploaded_filename = uploaded_file.name
+
+
+# ============================================================
+# BOM PREVIEW
+# ============================================================
 
 try:
 
     uploaded_file.seek(0)
 
-    preview_df = pd.read_csv(uploaded_file)
-
-    st.dataframe(
-        preview_df,
-        use_container_width=True,
-        hide_index=True
+    preview_df = pd.read_csv(
+        uploaded_file
     )
+
+    st.success(
+        f"✓ Uploaded: **{uploaded_file.name}**"
+    )
+
+    st.subheader("📋 BOM Preview")
+
+    preview_col1, preview_col2 = st.columns(
+        [4, 1]
+    )
+
+    with preview_col1:
+
+        st.dataframe(
+            preview_df.head(10),
+            use_container_width=True,
+            hide_index=True
+        )
+
+    with preview_col2:
+
+        st.metric(
+            "Components",
+            len(preview_df)
+        )
+
+        st.metric(
+            "Columns",
+            len(preview_df.columns)
+        )
+
+        st.caption(
+            "Showing first 10 rows."
+        )
 
 except Exception as e:
 
-    st.error(f"Could not read CSV: {e}")
+    st.error(
+        f"Could not read BOM CSV: {e}"
+    )
 
     st.stop()
 
@@ -193,7 +290,7 @@ except Exception as e:
 # ANALYZE BUTTON
 # ============================================================
 
-st.write("")
+st.divider()
 
 analyze_button = st.button(
     "🚀 Analyze BOM",
@@ -203,18 +300,23 @@ analyze_button = st.button(
 
 
 # ============================================================
-# ANALYSIS
+# ANALYSIS REQUEST
 # ============================================================
 
 if analyze_button:
 
-    with st.spinner(
-        "Analyzing BOM with AI and ML..."
-    ):
+    with st.status(
+        "🤖 Analyzing BOM...",
+        expanded=True
+    ) as status:
 
         try:
 
             uploaded_file.seek(0)
+
+            st.write(
+                "📋 Parsing BOM..."
+            )
 
             files = {
                 "file": (
@@ -224,74 +326,123 @@ if analyze_button:
                 )
             }
 
+            st.write(
+                "🧠 Running ML risk prediction..."
+            )
+
             response = requests.post(
                 f"{BACKEND_URL}/analyze",
                 files=files,
-                timeout=120
+                timeout=300
             )
 
-            if response.status_code != 200:
+            if response.status_code == 200:
+
+                st.write(
+                    "🔄 Evaluating substitute components..."
+                )
+
+                result = response.json()
+
+                st.write(
+                    "🤖 Generating AI risk explanations..."
+                )
+
+                st.session_state.analysis_result = result
+
+                status.update(
+                    label="✅ BOM analysis complete!",
+                    state="complete",
+                    expanded=False
+                )
+
+                st.success(
+                    "Analysis completed successfully."
+                )
+
+            else:
 
                 try:
+
                     error_detail = response.json().get(
                         "detail",
                         response.text
                     )
+
                 except Exception:
+
                     error_detail = response.text
 
+                status.update(
+                    label="❌ Analysis failed",
+                    state="error",
+                    expanded=True
+                )
+
                 st.error(
-                    f"Backend Error ({response.status_code}): "
+                    f"Backend Error "
+                    f"({response.status_code}): "
                     f"{error_detail}"
                 )
 
-                st.stop()
-
-            result = response.json()
-
-            st.session_state["analysis_result"] = result
-
         except requests.exceptions.ConnectionError:
 
-            st.error(
-                "❌ Could not connect to the FastAPI backend.\n\n"
-                "Make sure your backend is running with:\n"
-                "`uvicorn main:app --reload`"
+            status.update(
+                label="🔴 Backend unavailable",
+                state="error",
+                expanded=True
             )
 
-            st.stop()
+            st.error(
+                "Could not connect to FastAPI."
+            )
+
+            st.code(
+                "uvicorn app:app --reload",
+                language="powershell"
+            )
 
         except requests.exceptions.Timeout:
 
-            st.error(
-                "⏳ Backend took too long to respond."
+            status.update(
+                label="⏱️ Analysis timed out",
+                state="error",
+                expanded=True
             )
 
-            st.stop()
+            st.error(
+                "Backend took longer than 5 minutes."
+            )
 
         except Exception as e:
 
-            st.error(
-                f"❌ Unexpected error: {e}"
+            status.update(
+                label="❌ Unexpected error",
+                state="error",
+                expanded=True
             )
 
-            st.stop()
+            st.error(
+                f"Unexpected error: {e}"
+            )
 
 
 # ============================================================
-# DISPLAY RESULTS
+# GET RESULT
 # ============================================================
 
-if "analysis_result" not in st.session_state:
+result = st.session_state.get(
+    "analysis_result"
+)
 
-    st.info(
-        "Click **Analyze BOM** to start the analysis."
-    )
+if result is None:
 
     st.stop()
 
 
-result = st.session_state["analysis_result"]
+# ============================================================
+# EXTRACT COMPONENT DATA
+# ============================================================
 
 components = result.get(
     "risk_ranked_components",
@@ -305,126 +456,208 @@ total_components = result.get(
 
 
 # ============================================================
-# CALCULATE SUMMARY
+# PREPARE TABLE
 # ============================================================
 
-high_count = 0
-medium_count = 0
-low_count = 0
-
-scores = []
+prepared_rows = []
 
 for item in components:
+
+    component = item.get(
+        "component",
+        {}
+    )
 
     risk = item.get(
         "risk_analysis",
         {}
     )
 
-    level = str(
-        risk.get("level", "")
-    ).upper()
-
-    score = risk.get(
-        "score",
-        0
+    recommendation = item.get(
+        "substitute_recommendation",
+        {}
     )
 
-    scores.append(score)
+    prepared_rows.append({
 
-    if level == "HIGH":
-        high_count += 1
+        "Part Number":
+            component.get(
+                "part_number",
+                "Unknown"
+            ),
 
-    elif level == "MEDIUM":
-        medium_count += 1
+        "Category":
+            component.get(
+                "category",
+                "Unknown"
+            ),
 
-    elif level == "LOW":
-        low_count += 1
+        "Criticality":
+            component.get(
+                "criticality",
+                "Unknown"
+            ),
+
+        "Risk Score":
+            risk.get(
+                "score",
+                0
+            ),
+
+        "Risk Level":
+            risk.get(
+                "level",
+                "Unknown"
+            ),
+
+        "Substitute":
+            recommendation.get(
+                "part_number",
+                "-"
+            ),
+
+        "Compatibility":
+            recommendation.get(
+                "compatibility_percentage",
+                0
+            )
+    })
 
 
-if scores:
+analysis_df = pd.DataFrame(
+    prepared_rows
+)
 
-    average_risk = round(
-        sum(scores) / len(scores),
-        1
+
+if analysis_df.empty:
+
+    st.warning(
+        "Backend returned no component results."
     )
 
-    health_score = max(
-        0,
-        round(100 - average_risk)
-    )
-
-else:
-
-    average_risk = 0
-    health_score = 100
+    st.stop()
 
 
 # ============================================================
-# SUMMARY HEADER
+# RISK COUNTS
+# ============================================================
+
+analysis_df["Risk Score"] = pd.to_numeric(
+    analysis_df["Risk Score"],
+    errors="coerce"
+).fillna(0)
+
+high_count = int(
+    (
+        analysis_df["Risk Level"]
+        .astype(str)
+        .str.upper()
+        == "HIGH"
+    ).sum()
+)
+
+medium_count = int(
+    (
+        analysis_df["Risk Level"]
+        .astype(str)
+        .str.upper()
+        == "MEDIUM"
+    ).sum()
+)
+
+low_count = int(
+    (
+        analysis_df["Risk Level"]
+        .astype(str)
+        .str.upper()
+        == "LOW"
+    ).sum()
+)
+
+
+# ============================================================
+# HEALTH SCORE
+# ============================================================
+
+average_risk = round(
+    analysis_df["Risk Score"].mean(),
+    1
+)
+
+health_score = max(
+    0,
+    min(
+        100,
+        round(100 - average_risk)
+    )
+)
+
+
+if health_score >= 80:
+
+    health_label = "HEALTHY"
+    health_icon = "🟢"
+
+elif health_score >= 60:
+
+    health_label = "MODERATE"
+    health_icon = "🟡"
+
+else:
+
+    health_label = "AT RISK"
+    health_icon = "🔴"
+
+
+# ============================================================
+# EXECUTIVE OVERVIEW
 # ============================================================
 
 st.divider()
 
-st.subheader("📊 BOM Risk Overview")
+st.header("📊 BOM Risk Overview")
+
+st.caption(
+    f"Analysis results for "
+    f"**{st.session_state.uploaded_filename}**"
+)
 
 
 c1, c2, c3, c4, c5 = st.columns(5)
 
-c1.metric(
-    "📦 Components",
-    total_components
-)
 
-c2.metric(
-    "🔴 High Risk",
-    high_count
-)
-
-c3.metric(
-    "🟡 Medium Risk",
-    medium_count
-)
-
-c4.metric(
-    "🟢 Low Risk",
-    low_count
-)
-
-c5.metric(
-    "❤️ BOM Health",
-    f"{health_score}/100"
-)
-
-
-# ============================================================
-# HEALTH
-# ============================================================
-
-st.write("")
-
-st.subheader("❤️ Overall BOM Health")
-
-st.progress(
-    health_score / 100
-)
-
-if health_score >= 85:
-
-    st.success(
-        "Excellent BOM Health"
+with c1:
+    st.metric(
+        "📦 Components",
+        total_components
     )
 
-elif health_score >= 70:
 
-    st.warning(
-        "Moderate BOM Health"
+with c2:
+    st.metric(
+        "🔴 High Risk",
+        high_count
     )
 
-else:
 
-    st.error(
-        "Critical BOM Health"
+with c3:
+    st.metric(
+        "🟡 Medium Risk",
+        medium_count
+    )
+
+
+with c4:
+    st.metric(
+        "🟢 Low Risk",
+        low_count
+    )
+
+
+with c5:
+    st.metric(
+        f"{health_icon} BOM Health",
+        f"{health_score}/100"
     )
 
 
@@ -443,95 +676,73 @@ dashboard_tab, recommendation_tab, ai_tab, report_tab = st.tabs(
 
 
 # ============================================================
-# DASHBOARD TAB
+# DASHBOARD
 # ============================================================
 
 with dashboard_tab:
 
-    st.subheader("📋 Component Risk Analysis")
+    # --------------------------------------------------------
+    # HEALTH
+    # --------------------------------------------------------
 
-    table_data = []
+    st.subheader("❤️ Overall BOM Health")
 
-    for item in components:
+    health_col1, health_col2 = st.columns(
+        [1, 3]
+    )
 
-        component = item.get(
-            "component",
-            {}
+    with health_col1:
+
+        st.metric(
+            "Health Score",
+            f"{health_score}/100"
         )
 
-        risk = item.get(
-            "risk_analysis",
-            {}
+        st.write(
+            f"{health_icon} **{health_label}**"
         )
 
-        recommendation = item.get(
-            "substitute_recommendation",
-            {}
+    with health_col2:
+
+        st.progress(
+            health_score / 100
         )
 
-        table_data.append({
-            "Component": component.get(
-                "part_number",
-                "-"
-            ),
+        if health_score >= 80:
 
-            "Category": component.get(
-                "category",
-                "-"
-            ),
-
-            "Criticality": component.get(
-                "criticality",
-                "-"
-            ),
-
-            "Risk Score": risk.get(
-                "score",
-                0
-            ),
-
-            "Risk Level": risk.get(
-                "level",
-                "-"
-            ),
-
-            "Suggested Substitute": recommendation.get(
-                "part_number",
-                "-"
-            ),
-
-            "Compatibility": (
-                f"{recommendation.get('compatibility_percentage', 0)}%"
+            st.success(
+                "The BOM has a strong overall procurement risk profile."
             )
-        })
 
-    table_df = pd.DataFrame(
-        table_data
-    )
+        elif health_score >= 60:
 
-    st.dataframe(
-        table_df,
-        use_container_width=True,
-        hide_index=True
-    )
+            st.warning(
+                "The BOM contains moderate procurement risks."
+            )
+
+        else:
+
+            st.error(
+                "The BOM contains significant procurement risks."
+            )
+
+
+    st.divider()
 
 
     # --------------------------------------------------------
     # CHARTS
     # --------------------------------------------------------
 
-    st.write("")
+    st.subheader("📈 Risk Profile")
 
     chart_col1, chart_col2 = st.columns(2)
 
 
     with chart_col1:
 
-        st.subheader(
-            "📊 Risk Distribution"
-        )
-
         risk_distribution = pd.DataFrame({
+
             "Risk Level": [
                 "High",
                 "Medium",
@@ -549,70 +760,246 @@ with dashboard_tab:
             risk_distribution["Components"] > 0
         ]
 
-        if not risk_distribution.empty:
-
-            fig = px.pie(
-                risk_distribution,
-                names="Risk Level",
-                values="Components",
-                hole=0.5
-            )
-
-            st.plotly_chart(
-                fig,
-                use_container_width=True
-            )
-
-
-    with chart_col2:
-
-        st.subheader(
-            "📈 Component Risk Scores"
-        )
-
-        score_df = pd.DataFrame({
-            "Component": [
-                item.get(
-                    "component",
-                    {}
-                ).get(
-                    "part_number",
-                    "-"
-                )
-                for item in components
-            ],
-
-            "Risk Score": [
-                item.get(
-                    "risk_analysis",
-                    {}
-                ).get(
-                    "score",
-                    0
-                )
-                for item in components
-            ]
-        })
-
-        fig = px.bar(
-            score_df,
-            x="Component",
-            y="Risk Score",
-            text="Risk Score"
-        )
-
-        fig.update_yaxes(
-            range=[0, 100]
+        fig_pie = px.pie(
+            risk_distribution,
+            names="Risk Level",
+            values="Components",
+            hole=0.5,
+            title="Risk Distribution"
         )
 
         st.plotly_chart(
-            fig,
+            fig_pie,
             use_container_width=True
         )
 
 
+    with chart_col2:
+
+        score_df = analysis_df[
+            [
+                "Part Number",
+                "Risk Score"
+            ]
+        ].sort_values(
+            "Risk Score",
+            ascending=False
+        )
+
+        fig_bar = px.bar(
+            score_df,
+            x="Part Number",
+            y="Risk Score",
+            text="Risk Score",
+            title="Component Risk Scores"
+        )
+
+        fig_bar.update_yaxes(
+            range=[0, 100]
+        )
+
+        fig_bar.update_traces(
+            textposition="outside"
+        )
+
+        st.plotly_chart(
+            fig_bar,
+            use_container_width=True
+        )
+
+
+    # --------------------------------------------------------
+    # TOP RISKS
+    # --------------------------------------------------------
+
+    st.divider()
+
+    st.subheader(
+        "🚨 Top Components Requiring Attention"
+    )
+
+    top_risks = (
+        analysis_df
+        .sort_values(
+            "Risk Score",
+            ascending=False
+        )
+        .head(5)
+    )
+
+
+    for rank, (_, row) in enumerate(
+        top_risks.iterrows(),
+        start=1
+    ):
+
+        level = str(
+            row["Risk Level"]
+        ).upper()
+
+        if level == "HIGH":
+            icon = "🔴"
+        elif level == "MEDIUM":
+            icon = "🟡"
+        else:
+            icon = "🟢"
+
+        col1, col2, col3, col4 = st.columns(
+            [0.5, 3, 2, 2]
+        )
+
+        with col1:
+            st.write(f"**{rank}**")
+
+        with col2:
+
+            st.write(
+                f"{icon} **{row['Part Number']}**"
+            )
+
+            st.caption(
+                str(row["Category"])
+            )
+
+        with col3:
+
+            st.write(
+                f"**Risk:** {level}"
+            )
+
+        with col4:
+
+            st.write(
+                f"**Score:** "
+                f"{row['Risk Score']:.0f}/100"
+            )
+
+
+    # --------------------------------------------------------
+    # COMPONENT EXPLORER
+    # --------------------------------------------------------
+
+    st.divider()
+
+    st.subheader(
+        "🔍 Component Explorer"
+    )
+
+    st.write(
+        "Search and filter individual components."
+    )
+
+    filter_col1, filter_col2, filter_col3 = st.columns(
+        [2, 1, 1]
+    )
+
+
+    with filter_col1:
+
+        search_term = st.text_input(
+            "Search component",
+            placeholder="Enter part number..."
+        )
+
+
+    with filter_col2:
+
+        selected_risk = st.selectbox(
+            "Risk Level",
+            [
+                "ALL",
+                "HIGH",
+                "MEDIUM",
+                "LOW"
+            ]
+        )
+
+
+    with filter_col3:
+
+        categories = sorted(
+            analysis_df["Category"]
+            .dropna()
+            .astype(str)
+            .unique()
+            .tolist()
+        )
+
+        selected_category = st.selectbox(
+            "Category",
+            ["ALL"] + categories
+        )
+
+
+    filtered_df = analysis_df.copy()
+
+
+    if search_term:
+
+        filtered_df = filtered_df[
+            filtered_df["Part Number"]
+            .astype(str)
+            .str.contains(
+                search_term,
+                case=False,
+                na=False
+            )
+        ]
+
+
+    if selected_risk != "ALL":
+
+        filtered_df = filtered_df[
+            filtered_df["Risk Level"]
+            .astype(str)
+            .str.upper()
+            == selected_risk
+        ]
+
+
+    if selected_category != "ALL":
+
+        filtered_df = filtered_df[
+            filtered_df["Category"]
+            .astype(str)
+            == selected_category
+        ]
+
+
+    st.caption(
+        f"Showing **{len(filtered_df)}** component(s)."
+    )
+
+
+    display_df = filtered_df.copy()
+
+    if not display_df.empty:
+
+        st.dataframe(
+            display_df[
+                [
+                    "Part Number",
+                    "Category",
+                    "Criticality",
+                    "Risk Score",
+                    "Risk Level",
+                    "Substitute",
+                    "Compatibility"
+                ]
+            ],
+            use_container_width=True,
+            hide_index=True
+        )
+
+    else:
+
+        st.info(
+            "No components match the selected filters."
+        )
+
+
 # ============================================================
-# RECOMMENDATIONS TAB
+# RECOMMENDATIONS
 # ============================================================
 
 with recommendation_tab:
@@ -620,6 +1007,12 @@ with recommendation_tab:
     st.subheader(
         "🔄 Smart Substitute Recommendations"
     )
+
+    st.write(
+        "Potential alternatives identified by the "
+        "component recommendation engine."
+    )
+
 
     for item in components:
 
@@ -630,6 +1023,11 @@ with recommendation_tab:
 
         recommendation = item.get(
             "substitute_recommendation",
+            {}
+        )
+
+        risk = item.get(
+            "risk_analysis",
             {}
         )
 
@@ -657,64 +1055,73 @@ with recommendation_tab:
             "No reason provided."
         )
 
+        risk_level = str(
+            risk.get(
+                "level",
+                "Unknown"
+            )
+        ).upper()
+
 
         with st.expander(
-            f"📦 {part_number}"
+            f"{'🔴' if risk_level == 'HIGH' else '🟡' if risk_level == 'MEDIUM' else '🟢'} "
+            f"{part_number} — {risk_level}"
         ):
 
             col1, col2, col3 = st.columns(3)
 
-            col1.metric(
-                "Original",
-                part_number
-            )
+            with col1:
 
-            col2.metric(
-                "Compatibility",
-                f"{compatibility}%"
-            )
+                st.metric(
+                    "Original",
+                    part_number
+                )
 
-            col3.metric(
-                "Alternative",
-                alternative or "None"
-            )
+            with col2:
 
+                st.metric(
+                    "Compatibility",
+                    f"{compatibility}%"
+                )
 
-            st.write("")
+            with col3:
+
+                st.metric(
+                    "Alternative",
+                    alternative or "None"
+                )
+
 
             if alternative:
 
-                if compatibility == 100:
+                st.progress(
+                    min(
+                        100,
+                        max(
+                            0,
+                            int(float(compatibility))
+                        )
+                    ) / 100
+                )
 
-                    st.success(
-                        f"🏆 {alternative_type}"
-                    )
+                st.write(
+                    f"**Alternative Type:** "
+                    f"{alternative_type}"
+                )
 
-                elif compatibility >= 70:
-
-                    st.warning(
-                        f"⚠️ {alternative_type}"
-                    )
-
-                else:
-
-                    st.error(
-                        f"🔧 {alternative_type}"
-                    )
-
-                st.markdown(
+                st.write(
                     f"**Why Recommended:** {reason}"
                 )
 
             else:
 
                 st.warning(
-                    "No suitable substitute found."
+                    "No suitable substitute was found."
                 )
 
 
 # ============================================================
-# AI ANALYSIS TAB
+# AI ANALYSIS
 # ============================================================
 
 with ai_tab:
@@ -724,8 +1131,8 @@ with ai_tab:
     )
 
     st.info(
-        "AI explanations are generated using the risk analysis "
-        "and substitute recommendation produced by the backend."
+        "The AI explanation interprets the risk analysis "
+        "and recommendation results for each component."
     )
 
 
@@ -756,36 +1163,160 @@ with ai_tab:
             0
         )
 
-        risk_level = risk.get(
-            "level",
-            "Unknown"
+        risk_level = str(
+            risk.get(
+                "level",
+                "Unknown"
+            )
+        ).upper()
+
+        factors = risk.get(
+            "factors",
+            {}
+        )
+
+
+        icon = (
+            "🔴"
+            if risk_level == "HIGH"
+            else "🟡"
+            if risk_level == "MEDIUM"
+            else "🟢"
         )
 
 
         with st.expander(
-            f"🤖 {part_number} — {risk_level} ({risk_score}/100)"
+            f"{icon} {part_number} — "
+            f"{risk_level} "
+            f"({risk_score}/100)"
         ):
 
-            st.markdown(
-                explanation
+            score_col1, score_col2 = st.columns(
+                [1, 3]
             )
 
 
+            with score_col1:
+
+                st.metric(
+                    "Risk Score",
+                    f"{risk_score}/100"
+                )
+
+                st.write(
+                    f"**Risk Level:** "
+                    f"{icon} {risk_level}"
+                )
+
+
+            with score_col2:
+
+                st.write(
+                    "**Risk Severity**"
+                )
+
+                try:
+
+                    score_value = int(
+                        float(risk_score)
+                    )
+
+                except (
+                    ValueError,
+                    TypeError
+                ):
+
+                    score_value = 0
+
+                score_value = max(
+                    0,
+                    min(
+                        100,
+                        score_value
+                    )
+                )
+
+                st.progress(
+                    score_value / 100
+                )
+
+
+            # ------------------------------------------------
+            # RISK FACTORS
+            # ------------------------------------------------
+
+            if factors:
+
+                st.divider()
+
+                st.subheader(
+                    "📌 Risk Factor Breakdown"
+                )
+
+                factor_cols = st.columns(
+                    len(factors)
+                )
+
+                for index, (
+                    factor_name,
+                    factor_value
+                ) in enumerate(
+                    factors.items()
+                ):
+
+                    display_name = (
+                        str(factor_name)
+                        .replace("_", " ")
+                        .title()
+                    )
+
+                    with factor_cols[index]:
+
+                        st.metric(
+                            display_name,
+                            factor_value
+                        )
+
+
+            # ------------------------------------------------
+            # AI EXPLANATION
+            # ------------------------------------------------
+
+            st.divider()
+
+            st.subheader(
+                "🧠 Why Is This Component Risky?"
+            )
+
+            if explanation:
+
+                st.markdown(
+                    explanation
+                )
+
+            else:
+
+                st.info(
+                    "No AI explanation returned."
+                )
+
+
 # ============================================================
-# REPORT TAB
+# REPORT
 # ============================================================
 
 with report_tab:
 
     st.subheader(
-        "📄 Executive BOM Report"
+        "📄 Executive BOM Risk Report"
     )
 
-
-    st.markdown(f"""
+    st.markdown(
+        f"""
 ### BOM Health Score: {health_score}/100
 
-The uploaded BOM contains **{total_components} components**.
+**{st.session_state.uploaded_filename}** contains
+**{total_components} components**.
 
 | Metric | Count |
 |---|---:|
@@ -793,7 +1324,8 @@ The uploaded BOM contains **{total_components} components**.
 | 🟡 Medium Risk | {medium_count} |
 | 🟢 Low Risk | {low_count} |
 | 📊 Average Risk | {average_risk} |
-""")
+"""
+    )
 
 
     st.divider()
@@ -803,6 +1335,7 @@ The uploaded BOM contains **{total_components} components**.
     )
 
     priority_found = False
+
 
     for item in components:
 
@@ -841,6 +1374,9 @@ Risk Score: **{risk.get('score', 0)}/100**
 
 Suggested Substitute:
 **{recommendation.get('part_number', 'None')}**
+
+Compatibility:
+**{recommendation.get('compatibility_percentage', 0)}%**
 """
             )
 
@@ -848,39 +1384,140 @@ Suggested Substitute:
     if not priority_found:
 
         st.success(
-            "✅ No High-Risk Components Found."
+            "✅ No high-risk components detected."
         )
 
 
     # --------------------------------------------------------
-    # DOWNLOAD REPORT
+    # EXPORT
     # --------------------------------------------------------
 
     st.divider()
 
     st.subheader(
-        "📥 Export Results"
+        "📥 Export Analysis"
     )
 
-    csv_data = table_df.to_csv(
+
+    export_rows = []
+
+
+    for item in components:
+
+        component = item.get(
+            "component",
+            {}
+        )
+
+        risk = item.get(
+            "risk_analysis",
+            {}
+        )
+
+        recommendation = item.get(
+            "substitute_recommendation",
+            {}
+        )
+
+
+        export_rows.append({
+
+            "Part Number":
+                component.get(
+                    "part_number"
+                ),
+
+            "Category":
+                component.get(
+                    "category"
+                ),
+
+            "Criticality":
+                component.get(
+                    "criticality"
+                ),
+
+            "Risk Score":
+                risk.get(
+                    "score"
+                ),
+
+            "Risk Level":
+                risk.get(
+                    "level"
+                ),
+
+            "Suggested Substitute":
+                recommendation.get(
+                    "part_number"
+                ),
+
+            "Compatibility %":
+                recommendation.get(
+                    "compatibility_percentage"
+                ),
+
+            "Alternative Type":
+                recommendation.get(
+                    "alternative_type"
+                ),
+
+            "Recommendation Reason":
+                recommendation.get(
+                    "reason"
+                )
+        })
+
+
+    export_df = pd.DataFrame(
+        export_rows
+    )
+
+
+    csv_data = export_df.to_csv(
         index=False
     ).encode("utf-8")
 
-    st.download_button(
-        label="📥 Download Risk Analysis CSV",
-        data=csv_data,
-        file_name="bom_risk_analysis.csv",
-        mime="text/csv"
-    )
+
+    col1, col2 = st.columns(2)
+
+
+    with col1:
+
+        st.download_button(
+            label="📥 Download Risk Analysis CSV",
+            data=csv_data,
+            file_name="bom_risk_analysis.csv",
+            mime="text/csv",
+            use_container_width=True
+        )
+
+
+    with col2:
+
+        st.download_button(
+            label="📥 Download Raw JSON",
+            data=__import__("json").dumps(
+                result,
+                indent=2
+            ),
+            file_name="bom_risk_analysis.json",
+            mime="application/json",
+            use_container_width=True
+        )
 
 
 # ============================================================
 # FOOTER
 # ============================================================
 
-st.divider()
-
-st.caption(
-    "🛡️ BOM Guardian AI • BOM Risk Analyzer • "
-    "ML Risk Prediction + Substitute Recommendation"
+st.markdown(
+    """
+    <div class="footer">
+        🛡️ BOM Guardian AI • AI Domain-X Challenge 2026
+        <br>
+        ML Risk Prediction • Substitute Recommendation • AI Explanation
+    </div>
+    """,
+    unsafe_allow_html=True
 )
