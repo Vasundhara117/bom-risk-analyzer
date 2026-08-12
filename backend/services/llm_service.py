@@ -16,53 +16,137 @@ def generate_component_explanation(
 ):
 
     prompt = f"""
-You are an electronics supply chain risk analyst.
+You are an electronics supply-chain risk analyst.
 
-Analyze ONLY the information provided below.
+Your job is ONLY to explain the supplied risk analysis.
+Do NOT perform a new risk calculation.
 
-IMPORTANT RULES:
-- The ML risk score is the overall risk score. Do not recalculate it.
-- The risk level is based on the ML risk score.
-- "criticality" means how important the component is to the system.
-- High criticality does NOT automatically mean High overall risk.
-- Treat each risk factor separately:
-  obsolescence, supply, single_source, and criticality.
-- Do not invent any information.
-- Do not claim anything about manufacturer history, datasheets,
-  market conditions, lifecycle announcements, or technical behavior
-  that is not explicitly provided.
-- Do not change the compatibility percentage.
-- Do not describe "compatible" specifications as "identical".
-- Do not claim an alternative is electrically or mechanically verified.
-- Use the recommendation exactly as provided.
+========================
+STRICT RULES
+========================
 
-Component:
+1. The ML risk score is the authoritative overall risk score.
+   Do not recalculate, modify, or question it.
+
+2. The ML risk level is the authoritative risk level.
+   Do not change it.
+
+3. The four risk factors are completely separate:
+   - obsolescence
+   - supply
+   - single_source
+   - criticality
+
+4. NEVER attribute one factor to another.
+
+   Examples:
+   - Do NOT say single-source status causes obsolescence risk.
+   - Do NOT say criticality causes supply risk.
+   - Do NOT say lack of a second source causes obsolescence.
+   - Do NOT infer causes that are not explicitly provided.
+
+5. Explain each factor ONLY using the information supplied
+   in the Risk Analysis and Component data.
+
+6. "Criticality" means the importance of the component to the
+   system. High criticality does NOT automatically mean high
+   overall risk.
+
+7. Do not invent:
+   - manufacturer history
+   - market conditions
+   - datasheet information
+   - lifecycle announcements
+   - technical behavior
+   - electrical compatibility
+   - mechanical compatibility
+   - thermal compatibility
+   - firmware compatibility
+
+8. For substitute recommendations:
+   - Use the recommendation exactly as supplied.
+   - Do NOT change the compatibility percentage.
+   - Do NOT call a candidate "verified".
+   - Do NOT call specifications "identical".
+   - "Potential Drop-in Candidate" must remain a candidate.
+   - Engineering validation is still required.
+
+9. Do not invent lead-time units.
+   Use the supplied value as given.
+
+10. The recommended engineering action must be consistent
+    with the supplied risk level and recommendation.
+
+========================
+COMPONENT
+========================
+
 {component}
 
-Risk Analysis:
+========================
+RISK ANALYSIS
+========================
+
 {risk_result}
 
-Alternative Recommendation:
+========================
+ALTERNATIVE RECOMMENDATION
+========================
+
 {recommendation}
 
-Generate exactly these sections:
+========================
+OUTPUT FORMAT
+========================
+
+Generate exactly these three sections:
 
 1. Risk Explanation
+
+Briefly state:
+- component
+- ML risk score
+- ML risk level
+
+Do not recalculate the score.
+
 2. Main Contributing Factors
+
+List exactly these four factors:
+
+- Obsolescence
+- Supply
+- Single Source
+- Criticality
+
+For each factor:
+- state its supplied value
+- briefly explain what the supplied data indicates
+- do not connect it causally to another factor
+
 3. Recommended Engineering Action
 
-Keep the explanation concise and technical.
+State the appropriate action based ONLY on the supplied
+risk level, single-source-critical flag, and substitute
+recommendation.
+
+Mention engineering validation when a substitute is suggested.
+
+Keep the response concise, factual, and technical.
 """
+
+
     response = client.chat.completions.create(
         model="llama-3.1-8b-instant",
+
         messages=[
             {
                 "role": "system",
                 "content": (
-                    "You analyze electronic component "
-                    "obsolescence and supply-chain risks. "
-                    "You must follow the supplied numerical "
-                    "risk analysis exactly."
+                    "You are a strict electronics supply-chain "
+                    "risk analysis assistant. "
+                    "Never invent facts or causal relationships. "
+                    "Use the supplied numerical risk analysis exactly."
                 )
             },
             {
@@ -70,7 +154,8 @@ Keep the explanation concise and technical.
                 "content": prompt
             }
         ],
-        temperature=0.2
+
+        temperature=0.1
     )
 
     return response.choices[0].message.content

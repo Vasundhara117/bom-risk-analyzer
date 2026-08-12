@@ -193,29 +193,40 @@ def find_best_substitute(component):
     if best_component is None:
 
         return {
-            "best_alternative": None,
-            "compatibility_percentage": 0,
-            "alternative_type":
-                "No Suitable Alternative",
-            "reason":
-                "No compatible substitute found."
-        }
+        "best_alternative": None,
+        "compatibility_percentage": 0,
+        "alternative_type":
+            "No Suitable Alternative",
+        "reason":
+            "No compatible substitute found.",
+        "engineering_validation_required":
+            True
+    }
 
     if best_score == 100:
 
-        recommendation_type = "Exact Drop-in"
+        recommendation_type = (
+            "Potential Drop-in Candidate"
+        )
 
     elif best_score >= 70:
 
-        recommendation_type = "Minor Redesign"
+        recommendation_type = (
+            "Minor Redesign"
+        )
 
     else:
 
-        recommendation_type = "Requires Redesign"
+        recommendation_type = (
+            "Requires Redesign"
+        )
 
     return {
+
         "best_alternative":
-            best_component["part_number"],
+            best_component[
+                "part_number"
+            ],
 
         "compatibility_percentage":
             best_score,
@@ -224,5 +235,10 @@ def find_best_substitute(component):
             recommendation_type,
 
         "reason":
-            best_component["reason"]
+            best_component[
+                "reason"
+            ],
+
+        "engineering_validation_required":
+            True
     }
