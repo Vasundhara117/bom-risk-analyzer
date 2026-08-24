@@ -2,11 +2,6 @@ import joblib
 import pandas as pd
 from pathlib import Path
 
-
-# ============================================================
-# MODEL CONFIGURATION
-# ============================================================
-
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 MODEL_PATH = (
@@ -22,10 +17,6 @@ if not MODEL_PATH.exists():
 
 model = joblib.load(MODEL_PATH)
 
-
-# ============================================================
-# VALUE PARSERS
-# ============================================================
 
 def parse_voltage(value):
 
@@ -51,7 +42,6 @@ def parse_current(value):
         )
 
         if value.endswith("MA"):
-
             return (
                 float(
                     value.replace("MA", "")
@@ -60,7 +50,6 @@ def parse_current(value):
             )
 
         if value.endswith("A"):
-
             return float(
                 value.replace("A", "")
             )
@@ -69,11 +58,6 @@ def parse_current(value):
 
     except (ValueError, TypeError):
         return 0.0
-
-
-# ============================================================
-# RISK LEVEL
-# ============================================================
 
 def get_risk_level(score):
 
@@ -84,11 +68,6 @@ def get_risk_level(score):
         return "Medium"
 
     return "Low"
-
-
-# ============================================================
-# SINGLE-SOURCE CRITICAL CHECK
-# ============================================================
 
 def is_single_source_critical(component):
 
@@ -109,17 +88,141 @@ def is_single_source_critical(component):
         and criticality == "high"
     )
 
+def calculate_risk_indicators(component):
 
-# ============================================================
-# ACTION GENERATOR
-# ============================================================
+    lifecycle = str(
+        component.get(
+            "lifecycle",
+            "Unknown"
+        )
+    ).strip().upper()
 
-def generate_action(
-    component,
-    risk_level,
-    risk_score,
-    recommendation
-):
+    if lifecycle == "EOL":
+
+        obsolescence_status = "High"
+
+    elif lifecycle == "NRND":
+
+        obsolescence_status = "Elevated"
+
+    elif lifecycle == "ACTIVE":
+
+        obsolescence_status = "Low"
+
+    else:
+
+        obsolescence_status = "Unknown"
+
+    try:
+
+        lead_time = float(
+            component.get(
+                "lead_time",
+                0
+            )
+        )
+
+    except (ValueError, TypeError):
+
+        lead_time = 0
+
+
+    try:
+
+        availability = float(
+            component.get(
+                "availability",
+                0
+            )
+        )
+
+    except (ValueError, TypeError):
+
+        availability = 0
+
+
+    if lead_time > 20:
+
+        lead_time_status = "High"
+
+    elif lead_time > 12:
+
+        lead_time_status = "Elevated"
+
+    else:
+
+        lead_time_status = "Low"
+
+    if availability < 5000:
+
+        availability_status = "Low"
+
+    elif availability < 15000:
+
+        availability_status = "Moderate"
+
+    else:
+
+        availability_status = "Healthy"
+
+
+    # Overall supply indicator
+
+    if (
+        lead_time_status == "High"
+        or availability_status == "Low"
+    ):
+
+        supply_status = "High"
+
+    elif (
+        lead_time_status == "Elevated"
+        or availability_status == "Moderate"
+    ):
+
+        supply_status = "Elevated"
+
+    else:
+
+        supply_status = "Low"
+
+    second_source = component.get(
+        "second_source",
+        True
+    )
+
+    if second_source is False:
+
+        single_source_status = "Single-source"
+
+    else:
+
+        single_source_status = "Multiple-source"
+
+
+    criticality = str(
+        component.get(
+            "criticality",
+            "Unknown"
+        )
+    ).strip().lower()
+
+    if criticality == "high":
+
+        criticality_status = "High"
+
+    elif criticality == "medium":
+
+        criticality_status = "Medium"
+
+    elif criticality == "low":
+
+        criticality_status = "Low"
+
+    else:
+
+        criticality_status = "Unknown"
+
 
     single_source_critical = (
         is_single_source_critical(
@@ -127,98 +230,34 @@ def generate_action(
         )
     )
 
-    alternative_type = str(
-        recommendation.get(
-            "alternative_type",
-            "No Suitable Alternative"
-        )
-    )
-
-    # --------------------------------------------------------
-    # CRITICAL PRIORITY
-    # --------------------------------------------------------
-
-    if (
-        single_source_critical
-        and risk_level == "High"
-    ):
-
-        return {
-            "priority": "Critical",
-
-            "action": (
-                "Immediately validate an alternate "
-                "source or substitute component. "
-                "This component is both high-criticality "
-                "and single-source."
-            )
-        }
-
-    # --------------------------------------------------------
-    # HIGH RISK
-    # --------------------------------------------------------
-
-    if risk_level == "High":
-
-        if alternative_type == "Exact Drop-in":
-
-            action = (
-                "Prioritize engineering validation of "
-                "the recommended exact drop-in substitute."
-            )
-
-        elif alternative_type == "Minor Redesign":
-
-            action = (
-                "Begin engineering evaluation of the "
-                "recommended substitute and assess the "
-                "required PCB or system changes."
-            )
-
-        else:
-
-            action = (
-                "Initiate redesign assessment and "
-                "evaluate additional substitute candidates."
-            )
-
-        return {
-            "priority": "High",
-            "action": action
-        }
-
-    # --------------------------------------------------------
-    # MEDIUM RISK
-    # --------------------------------------------------------
-
-    if risk_level == "Medium":
-
-        return {
-            "priority": "Medium",
-
-            "action": (
-                "Monitor lifecycle and supply conditions "
-                "and prepare an alternate sourcing strategy."
-            )
-        }
-
-    # --------------------------------------------------------
-    # LOW RISK
-    # --------------------------------------------------------
-
     return {
-        "priority": "Low",
 
-        "action": (
-            "Continue monitoring the component. "
-            "No immediate redesign action is required."
-        )
+        "obsolescence": {
+            "value": lifecycle,
+            "status": obsolescence_status
+        },
+
+        "supply": {
+            "lead_time": lead_time,
+            "availability": availability,
+            "lead_time_status": lead_time_status,
+            "availability_status": availability_status,
+            "status": supply_status
+        },
+
+        "single_source": {
+            "second_source": second_source,
+            "status": single_source_status
+        },
+
+        "criticality": {
+            "value": criticality_status,
+            "status": criticality_status
+        },
+
+        "single_source_critical":
+            single_source_critical
     }
-
-
-# ============================================================
-# MAIN RISK CALCULATION
-# ============================================================
 
 def calculate_component_risk(component):
 
@@ -226,10 +265,6 @@ def calculate_component_risk(component):
         "electrical_specs",
         {}
     )
-
-    # --------------------------------------------------------
-    # Parse electrical specifications
-    # --------------------------------------------------------
 
     voltage = parse_voltage(
         specs.get(
@@ -244,10 +279,6 @@ def calculate_component_risk(component):
             "0mA"
         )
     )
-
-    # --------------------------------------------------------
-    # Prepare ML features
-    # --------------------------------------------------------
 
     features = pd.DataFrame([{
 
@@ -300,10 +331,6 @@ def calculate_component_risk(component):
             )
     }])
 
-    # --------------------------------------------------------
-    # ML Prediction
-    # --------------------------------------------------------
-
     try:
 
         predicted_score = model.predict(
@@ -322,9 +349,9 @@ def calculate_component_risk(component):
         )
 
         # Safe fallback
+
         risk_score = 50
 
-    # Keep score between 0 and 100
 
     risk_score = max(
         0,
@@ -334,218 +361,20 @@ def calculate_component_risk(component):
         )
     )
 
+
     risk_level = get_risk_level(
         risk_score
     )
 
-    # ========================================================
-    # RISK FACTOR BREAKDOWN
-    # ========================================================
-    # ========================================================
-    # RISK FACTOR BREAKDOWN
-    # ========================================================
-    #
-    # These are first calculated as raw risk indicators.
-    # They are then normalized to the ML-predicted score
-    # so that the displayed contributions add up exactly
-    # to the final ML score.
-    #
-
-    raw_factors = {
-
-        "obsolescence": 0,
-
-        "supply": 0,
-
-        "single_source": 0,
-
-        "criticality": 0
-    }
-
-    # --------------------------------------------------------
-    # Obsolescence indicator
-    # --------------------------------------------------------
-
-    lifecycle = str(
-        component.get(
-            "lifecycle",
-            ""
-        )
-    ).upper()
-
-    if lifecycle == "EOL":
-
-        raw_factors[
-            "obsolescence"
-        ] = 60
-
-    elif lifecycle == "NRND":
-
-        raw_factors[
-            "obsolescence"
-        ] = 35
-
-    elif lifecycle == "ACTIVE":
-
-        raw_factors[
-            "obsolescence"
-        ] = 5
-
-    # --------------------------------------------------------
-    # Supply risk indicator
-    # --------------------------------------------------------
-
-    try:
-
-        lead_time = float(
-            component.get(
-                "lead_time",
-                0
-            )
-        )
-
-    except (ValueError, TypeError):
-
-        lead_time = 0
-
-    try:
-
-        availability = float(
-            component.get(
-                "availability",
-                0
-            )
-        )
-
-    except (ValueError, TypeError):
-
-        availability = 0
-
-    if lead_time > 20:
-
-        raw_factors[
-            "supply"
-        ] += 20
-
-    elif lead_time > 12:
-
-        raw_factors[
-            "supply"
-        ] += 10
-
-    if availability < 5000:
-
-        raw_factors[
-            "supply"
-        ] += 20
-
-    elif availability < 15000:
-
-        raw_factors[
-            "supply"
-        ] += 10
-
-    # --------------------------------------------------------
-    # Single-source risk indicator
-    # --------------------------------------------------------
-
-    if component.get(
-        "second_source"
-    ) is False:
-
-        raw_factors[
-            "single_source"
-        ] = 10
-
-    # --------------------------------------------------------
-    # Criticality indicator
-    # --------------------------------------------------------
-
-    criticality = str(
-        component.get(
-            "criticality",
-            ""
-        )
-    ).strip().lower()
-
-    if criticality == "high":
-
-        raw_factors[
-            "criticality"
-        ] = 15
-
-    elif criticality == "medium":
-
-        raw_factors[
-            "criticality"
-        ] = 8
-
-    # ========================================================
-    # NORMALIZE FACTORS TO ML SCORE
-    # ========================================================
-
-    raw_total = sum(
-        raw_factors.values()
+    risk_indicators = calculate_risk_indicators(
+        component
     )
-
-    if raw_total > 0:
-
-        breakdown = {
-
-            key: round(
-                (
-                    value
-                    / raw_total
-                )
-                * risk_score
-            )
-
-            for key, value
-            in raw_factors.items()
-        }
-
-        # ----------------------------------------------------
-        # Correct rounding difference
-        # ----------------------------------------------------
-
-        difference = (
-            risk_score
-            - sum(
-                breakdown.values()
-            )
-        )
-
-        if difference != 0:
-
-            largest_factor = max(
-                breakdown,
-                key=breakdown.get
-            )
-
-            breakdown[
-                largest_factor
-            ] += difference
-
-    else:
-
-        breakdown = {
-
-            key: 0
-
-            for key
-            in raw_factors
-        }
-        # ========================================================
-    # SINGLE-SOURCE CRITICAL
-    # ========================================================
 
     single_source_critical = (
-        is_single_source_critical(component)
+        risk_indicators[
+            "single_source_critical"
+        ]
     )
-
-    # ========================================================
-    # DEBUG
-    # ========================================================
 
     print("\nDEBUG COMPONENT:")
     print(component)
@@ -556,30 +385,29 @@ def calculate_component_risk(component):
     print("\nDEBUG RISK LEVEL:")
     print(risk_level)
 
-    print("\nDEBUG RAW FACTORS:")
-    print(raw_factors)
-
-    print("\nDEBUG NORMALIZED BREAKDOWN:")
-    print(breakdown)
+    print("\nDEBUG RISK INDICATORS:")
+    print(risk_indicators)
 
     print("\nDEBUG SINGLE-SOURCE CRITICAL:")
     print(single_source_critical)
 
-    # ========================================================
-    # RETURN RESULT
-    # ========================================================
-
     return {
-        "part_number": component.get(
-            "part_number",
-            "Unknown"
-        ),
 
-        "risk_score": risk_score,
+        "part_number":
+            component.get(
+                "part_number",
+                "Unknown"
+            ),
 
-        "risk_level": risk_level,
+        "risk_score":
+            risk_score,
 
-        "risk_breakdown": breakdown,
+        "risk_level":
+            risk_level,
+
+        # Independent evidence
+        "risk_indicators":
+            risk_indicators,
 
         "single_source_critical":
             single_source_critical,
@@ -587,5 +415,3 @@ def calculate_component_risk(component):
         "engineering_validation_required":
             True
     }
-
-    
