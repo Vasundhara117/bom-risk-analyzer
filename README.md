@@ -1,140 +1,117 @@
 # BOM Risk Analyzer
 
-An AI-assisted tool for analyzing electronic Bills of Materials (BOMs), identifying component risks, and helping users make more informed sourcing decisions.
-
-BOM Risk Analyzer processes component data, evaluates potential supply-chain and lifecycle risks, and presents actionable insights through an interactive dashboard. It combines machine learning, rule-based analysis, component metadata, and LLM-generated explanations to make BOM risk assessment easier to understand.
+A machine learning-powered application that analyzes electronic Bill of Materials (BOM) data, identifies potential component risks, and provides recommendations to support better sourcing decisions.
 
 ## Overview
 
-Electronic products depend on multiple components, and disruptions such as component obsolescence, limited availability, or single-source dependency can affect procurement and production.
+The BOM Risk Analyzer helps users evaluate risks associated with electronic components in a Bill of Materials. It combines component data enrichment, machine learning-based risk scoring, rule-based indicators, and AI-generated explanations to make risk assessment easier to understand.
 
-BOM Risk Analyzer helps address this by allowing users to upload a component BOM and receive a structured analysis of potential risks.
-
-The application provides:
-- Component-level risk scoring and classification.
-- Identification of obsolescence, supply, single-source, and criticality risks.
-- Component metadata enrichment.
-- Potential substitute component recommendations.
-- AI-generated explanations of risk findings.
-- Interactive visualizations and downloadable analysis reports.
+Users can upload a BOM CSV file and view component-level risk assessments through an interactive dashboard.
 
 ## Features
 
-### 1. BOM Upload and Validation
-- Accepts BOM data in CSV format.
-- Validates required component information.
-- Normalizes component records before analysis.
-- Checks quantity values and required fields.
+- **BOM Upload and Validation:** Upload CSV files containing component information.
+- **Component Enrichment:** Enrich component records using the available component master dataset.
+- **ML-Based Risk Scoring:** Use a trained Random Forest model to estimate component risk.
+- **Risk Indicators:** Examine factors such as obsolescence, supply availability, single sourcing, and component criticality.
+- **Substitute Recommendations:** Identify potential alternative components based on available component attributes.
+- **AI-Generated Explanations:** Generate natural-language explanations of risk assessments using the Groq API.
+- **Interactive Dashboard:** Explore risk summaries, component-level results, and recommendations.
+- **Export:** Export analysis results for further review.
 
-### 2. Component Enrichment
-Enriches uploaded component records using a component master dataset.
+## Screenshots
 
-The enrichment process provides additional information such as:
-- Component category and package.
-- Manufacturer and lifecycle information.
-- Lead time and availability.
-- Criticality and sourcing information.
-- Relevant electrical specifications.
+### 1. Main Dashboard
 
-### 3. Machine Learning-Based Risk Analysis
-Uses a trained Random Forest regression pipeline to estimate component risk.
+Overview of the BOM analysis, including component counts and risk distribution.
 
-The analysis combines model predictions with additional risk indicators, including:
-- **Obsolescence risk:** Potential lifecycle-related concerns.
-- **Supply risk:** Potential availability and procurement concerns.
-- **Single-source risk:** Dependence on a limited sourcing option.
-- **Criticality risk:** The importance of a component to the overall BOM.
+![Main Dashboard](assests/dashboard.png)
 
-Components are assigned risk scores and risk levels to help prioritize attention.
+### 2. Component Risk Analysis
 
-### 4. Substitute Component Recommendations
-Identifies potential alternative components using component grouping and specification similarity.
+View individual component risk scores and the indicators contributing to the assessment.
 
-The recommendation process considers attributes such as:
-- Component category.
-- Package.
-- Voltage.
-- Current.
-- Tolerance.
+![Component Risk Analysis](assests/risk-analysis.png)
 
-Recommendations are intended as candidates for further evaluation, not verified drop-in replacements.
+### 3. Substitute Recommendations
 
-### 5. AI-Generated Risk Explanations
-Integrates the Groq API to generate natural-language explanations of analysis results.
+Explore potential alternatives for components based on their available attributes.
 
-The LLM layer helps users understand why a component may have been flagged and what factors contributed to its risk assessment.
+![Substitute Recommendations](assests/recommendations.png)
 
-It is designed to explain existing analysis results rather than independently determine or modify risk scores.
+### 4. AI-Generated Explanation
 
-### 6. Interactive Dashboard
-A Streamlit dashboard presents the analysis through:
-- Overall risk metrics.
-- Component risk rankings.
-- Risk distribution visualizations.
-- Component-level details.
-- Substitute recommendations.
-- AI-generated explanations.
-- CSV and JSON exports.
+Understand component risks through explanations generated using the Groq API.
+
+![AI-Generated Explanation](assests/ai-explanation.png)
+
+### 5. Export Results
+
+Export the analysis results for further inspection and reporting.
+
+![Export Results](assests/export.png)
 
 ## Technology Stack
 
-| Area | Technologies |
+| Component | Technology |
 |---|---|
-| Backend API | Python, FastAPI |
-| Dashboard | Streamlit |
-| Machine Learning | Scikit-learn, Random Forest |
+| Programming Language | Python |
+| Backend API | FastAPI |
+| Frontend Dashboard | Streamlit |
+| Machine Learning | Scikit-learn |
 | Data Processing | Pandas |
 | AI Explanations | Groq API |
-| Data Input | CSV |
-| API Server | Uvicorn |
+| Server | Uvicorn |
 
-## System Architecture
-
-The application follows a modular analysis pipeline:
+## Architecture
 
 ```text
-             CSV BOM Upload
-                    |
-                    v
-           BOM Parsing & Validation
-                    |
-                    v
-           Component Data Enrichment
-                    |
-                    v
-             Risk Analysis
-             /          \
-            v            v
-      ML Prediction   Risk Indicators
-             \          /
-                    |
-                    v
-          Risk Classification
-                    |
-             +------+------+
-             |             |
-             v             v
-      Substitute       AI-Generated
-     Recommendations   Explanations
-             |             |
-             +------+------+
-                    |
-                    v
-           Streamlit Dashboard
-                    |
-                    v
-           Export Analysis Results
+             User
+              |
+              v
+       Streamlit Dashboard
+              |
+              v
+          FastAPI
+              |
+              v
+        BOM Processing
+              |
+       +------+------+
+       |             |
+       v             v
+ Component        Component
+  Parsing         Enrichment
+       |             |
+       +------+------+
+              |
+              v
+        Risk Analysis
+              |
+       +------+------+
+       |             |
+       v             v
+   ML Risk       Rule-Based
+   Scoring       Indicators
+       |             |
+       +------+------+
+              |
+              v
+     Substitute Recommendations
+              |
+              v
+      AI-Generated Explanation
+              |
+              v
+       Analysis Results
 ```
 
 ## Project Structure
 
 ```text
-bom-risk-analyzer/
+BOM-Risk-Analyzer/
 │
 ├── backend/
-│   ├── app.py
-│   ├── data/
-│   │   └── component_master.csv
 │   ├── services/
 │   │   ├── bom_parser.py
 │   │   ├── enricher.py
@@ -142,96 +119,133 @@ bom-risk-analyzer/
 │   │   ├── recommender.py
 │   │   ├── llm_service.py
 │   │   └── bom_analyzer.py
-│   └── training/
-│       ├── train_model.py
-│       └── risk_model.pkl
+│   │
+│   ├── training/
+│   │   └── train_model.py
+│   │
+│   ├── data/
+│   │   └── component_master.csv
+│   │
+│   ├── app.py
+│   └── requirements.txt
 │
 ├── frontend/
 │   └── app.py
 │
+├── assets/
+│   ├── dashboard.png
+│   ├── risk-analysis.png
+│   ├── recommendations.png
+│   ├── ai-explanation.png
+│   └── export.png
+│
 └── README.md
 ```
 
-## How the Analysis Works
+## How It Works
 
-1. The user uploads a CSV containing electronic component information.
-2. The parser validates and normalizes the uploaded data.
-3. The enrichment service supplements component records using the component master dataset.
-4. The risk engine evaluates components using the trained machine learning model and additional risk indicators.
-5. The recommender searches for potential alternatives based on component attributes.
-6. The LLM service generates explanations for the analysis.
-7. Results are displayed in the Streamlit dashboard and can be exported.
+1. The user uploads a BOM CSV file through the dashboard.
+2. The backend parses and validates the uploaded component records.
+3. Component information is enriched using the available component master dataset.
+4. The trained Random Forest model generates component risk scores.
+5. Rule-based indicators provide additional information about potential risk factors.
+6. The recommender identifies possible substitute components.
+7. The Groq API generates explanations based on the analysis results.
+8. The dashboard displays the results and allows users to export them.
 
 ## API
 
-The FastAPI backend exposes an analysis endpoint:
+The backend exposes an analysis endpoint:
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/analyze` | Accepts a CSV BOM file and returns its analysis. |
+| POST | `/analyze` | Upload and analyze a BOM CSV file |
 
-The endpoint accepts a file upload using multipart form data.
-
-## Running the Project
+## Getting Started
 
 ### Prerequisites
 
-- Python 3.10 or later (verify the project's supported version).
-- pip.
-- A Groq API key for AI-generated explanations.
+- Python installed
+- Git
+- Groq API key
 
-### Setup
-
-Clone the repository:
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/Vasundhara117/bom-risk-analyzer.git
 cd bom-risk-analyzer
 ```
 
-Install the dependencies listed in the project's requirements file:
+### 2. Create a virtual environment
+
+```bash
+python -m venv venv
+```
+
+Activate it:
+
+**Windows**
+```bash
+venv\Scripts\activate
+```
+
+**Linux/macOS**
+```bash
+source venv/bin/activate
+```
+
+### 3. Install dependencies
 
 ```bash
 pip install -r backend/requirements.txt
 ```
 
-Configure the Groq API key using the environment variable expected by the LLM service.
+Install any additional dependencies listed by the project if they are not included in the requirements file.
 
-### Start the Backend
+### 4. Configure environment variables
+
+Create a `.env` file and add your Groq API key using the environment variable name expected by the application.
+
+```env
+GROQ_API_KEY=your_api_key_here
+```
+
+Do not commit your API key or `.env` file.
+
+### 5. Run the backend
 
 ```bash
 uvicorn backend.app:app --reload
 ```
 
-### Start the Dashboard
+### 6. Run the dashboard
 
-In a separate terminal:
+In another terminal:
 
 ```bash
 streamlit run frontend/app.py
 ```
 
-*Note: Verify the dependency file, environment variable name, and startup commands against the current project setup before using these instructions.*
+Open the local URL displayed by Streamlit in your browser.
 
-## Limitations
+## Current Limitations
 
-- Risk estimates depend on the quality and coverage of the available component data and training dataset.
-- Component enrichment is limited to the information available in the component master dataset.
-- Substitute recommendations are based on specification similarity and require engineering verification.
-- LLM-generated explanations should be treated as supporting information, not authoritative procurement or engineering decisions.
-- The project is designed for electronic component BOM analysis; it does not currently perform software SBOM or dependency vulnerability analysis.
+- Component enrichment depends on the component master dataset available in the repository.
+- Components absent from the dataset may not be successfully enriched.
+- Substitute recommendations are based on available component attributes and should not be treated as verified drop-in replacements.
+- Risk scores depend on the training data and model assumptions.
+- AI-generated explanations are informational and should be reviewed rather than treated as independently verified engineering advice.
 
 ## Future Improvements
 
-- Integrate external component lifecycle and availability data.
-- Expand the component dataset and improve model evaluation.
+- Expand the component master dataset.
+- Improve model evaluation and risk prediction.
+- Incorporate external component lifecycle and supply-chain data.
 - Improve substitute compatibility checks.
-- Add automated tests for parsing, risk analysis, and recommendation logic.
-- Introduce more comprehensive reporting and analysis history.
+- Add more comprehensive testing and validation.
 
 ## Author
 
 **Vasundhara**
 
 GitHub: [@Vasundhara117](https://github.com/Vasundhara117)
-
