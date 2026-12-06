@@ -27,10 +27,13 @@ def analyze_component(component):
         },
 
         "risk_analysis": {
-            "score": risk_result.get("risk_score"),
-            "level": risk_result.get("risk_level"),
-            "factors": risk_result.get("risk_breakdown")
-        },
+    "score": risk_result.get("risk_score"),
+    "level": risk_result.get("risk_level"),
+    "indicators": risk_result.get("risk_indicators"),
+    "single_source_critical": risk_result.get(
+        "single_source_critical"
+    )
+},
 
         "substitute_recommendation": {
             "part_number": recommendation.get(

@@ -1,11 +1,8 @@
 from services.bom_parser import parse_bom
 from services.enricher import enrich_bom
 from services.analyzer import analyze_component
+from services.disruption_analyzer import analyze_supply_disruption
 
-
-# ============================================================
-# ACTION GENERATOR
-# ============================================================
 
 def generate_action(
     component,
@@ -14,20 +11,16 @@ def generate_action(
 ):
 
     risk_score = risk_analysis.get(
-        "score",
+        "risk_score",
         0
     )
 
     risk_level = str(
         risk_analysis.get(
-            "level",
+            "risk_level",
             "Low"
         )
     ).upper()
-
-    # --------------------------------------------------------
-    # SINGLE-SOURCE CRITICAL
-    # --------------------------------------------------------
 
     second_source = component.get(
         "second_source",
@@ -46,10 +39,6 @@ def generate_action(
         and criticality == "high"
     )
 
-    # --------------------------------------------------------
-    # SUBSTITUTE INFORMATION
-    # --------------------------------------------------------
-
     alternative_type = str(
         recommendation.get(
             "alternative_type",
@@ -60,10 +49,6 @@ def generate_action(
     alternative = recommendation.get(
         "part_number"
     )
-
-    # --------------------------------------------------------
-    # CRITICAL
-    # --------------------------------------------------------
 
     if (
         single_source_critical
@@ -88,29 +73,26 @@ def generate_action(
                 "is a high-criticality single-source component."
             )
 
-    # --------------------------------------------------------
-    # HIGH
-    # --------------------------------------------------------
-
     elif risk_level == "HIGH":
 
         priority = "High"
 
-        if alternative_type == "Exact Drop-in":
+        if alternative_type == "Potential Drop-in Candidate":
 
             action = (
                 "Prioritize engineering validation of the "
-                "recommended exact drop-in substitute."
+                "recommended potential drop-in candidate. "
+                "Compatibility has not been verified."
             )
 
-        elif alternative_type == "Minor Redesign":
+        elif alternative_type == "Minor Redesign Candidate":
 
             action = (
                 "Evaluate the recommended substitute and "
                 "assess required PCB or system modifications."
             )
 
-        elif alternative_type == "Requires Redesign":
+        elif alternative_type == "Redesign Candidate":
 
             action = (
                 "Initiate redesign assessment and evaluate "
@@ -124,10 +106,6 @@ def generate_action(
                 "identify additional substitute candidates."
             )
 
-    # --------------------------------------------------------
-    # MEDIUM
-    # --------------------------------------------------------
-
     elif risk_level == "MEDIUM":
 
         priority = "Medium"
@@ -136,10 +114,6 @@ def generate_action(
             "Monitor lifecycle and supply conditions "
             "and prepare an alternate sourcing strategy."
         )
-
-    # --------------------------------------------------------
-    # LOW
-    # --------------------------------------------------------
 
     else:
 
@@ -150,6 +124,12 @@ def generate_action(
             "No immediate redesign action is required."
         )
 
+    print("\nDEBUG ACTION:")
+    print("Risk score:", risk_score)
+    print("Risk level:", risk_level)
+    print("Priority:", priority)
+    print("Action:", action)
+
     return {
         "priority": priority,
         "recommended_action": action,
@@ -159,31 +139,15 @@ def generate_action(
     }
 
 
-# ============================================================
-# MAIN BOM ANALYSIS
-# ============================================================
-
 def analyze_bom(bom_file):
-
-    # --------------------------------------------------------
-    # 1. Parse user's BOM
-    # --------------------------------------------------------
 
     parsed_bom = parse_bom(
         bom_file
     )
 
-    # --------------------------------------------------------
-    # 2. Enrich parsed components
-    # --------------------------------------------------------
-
     enriched_bom = enrich_bom(
         parsed_bom["components"]
     )
-
-    # --------------------------------------------------------
-    # 3. Analyze every enriched component
-    # --------------------------------------------------------
 
     results = []
 
@@ -192,10 +156,6 @@ def analyze_bom(bom_file):
         result = analyze_component(
             component
         )
-
-        # ----------------------------------------------------
-        # Extract existing analysis results
-        # ----------------------------------------------------
 
         risk_analysis = result.get(
             "risk_analysis",
@@ -207,21 +167,41 @@ def analyze_bom(bom_file):
             {}
         )
 
-        # ----------------------------------------------------
-        # Generate action / priority
-        # ----------------------------------------------------
+        alternatives = []
+
+        best_alternative = recommendation.get(
+            "part_number"
+        )
+
+        compatibility = recommendation.get(
+            "compatibility_percentage",
+            0
+        )
+
+        if best_alternative:
+
+            alternatives.append({
+                "part_number":
+                    best_alternative,
+
+                "compatibility_percentage":
+                    compatibility
+            })
+
+        disruption_analysis = analyze_supply_disruption(
+            component,
+            alternatives
+        )
+
+        result[
+            "supply_disruption"
+        ] = disruption_analysis
 
         action_details = generate_action(
             component=component,
-
             risk_analysis=risk_analysis,
-
             recommendation=recommendation
         )
-
-        # ----------------------------------------------------
-        # Add PS05 requirements to result
-        # ----------------------------------------------------
 
         result[
             "single_source_critical"
@@ -251,27 +231,25 @@ def analyze_bom(bom_file):
             result
         )
 
-    # --------------------------------------------------------
-    # 4. Highest risk first
-    # --------------------------------------------------------
+    risk_priority = {
+        "HIGH": 3,
+        "MEDIUM": 2,
+        "LOW": 1
+    }
 
     results = sorted(
         results,
-
-        key=lambda x:
-            x[
-                "risk_analysis"
-            ].get(
-                "score",
-                0
-            ),
-
+        key=lambda x: risk_priority.get(
+            str(
+                x.get("risk_analysis", {}).get(
+                    "risk_level",
+                    "LOW"
+                )
+            ).upper(),
+            0
+        ),
         reverse=True
     )
-
-    # --------------------------------------------------------
-    # 5. Return final analysis
-    # --------------------------------------------------------
 
     return {
 
@@ -290,10 +268,6 @@ def analyze_bom(bom_file):
         )
     }
 
-
-# ============================================================
-# LOCAL TEST
-# ============================================================
 
 if __name__ == "__main__":
 

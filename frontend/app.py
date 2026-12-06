@@ -4,11 +4,8 @@ import pandas as pd
 import plotly.express as px
 
 
-# ============================================================
-# CONFIGURATION
-# ============================================================
-
 BACKEND_URL = "http://127.0.0.1:8000"
+
 
 st.set_page_config(
     page_title="BOM Guardian AI",
@@ -17,10 +14,6 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-
-# ============================================================
-# CUSTOM CSS
-# ============================================================
 
 st.markdown("""
 <style>
@@ -77,10 +70,6 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
-# ============================================================
-# SESSION STATE
-# ============================================================
-
 if "analysis_result" not in st.session_state:
     st.session_state.analysis_result = None
 
@@ -121,8 +110,11 @@ with st.sidebar:
         )
 
         if response.status_code == 200:
+
             st.success("🟢 Backend Online")
+
         else:
+
             st.warning("🟡 Backend Responding")
 
     except requests.exceptions.RequestException:
@@ -173,10 +165,6 @@ component risk prediction and substitute recommendation.
 """, unsafe_allow_html=True)
 
 
-# ============================================================
-# UPLOAD SECTION
-# ============================================================
-
 st.header("📤 Upload Bill of Materials")
 
 st.write(
@@ -184,10 +172,6 @@ st.write(
     "procurement risks and potential alternatives."
 )
 
-
-# ============================================================
-# WAIT FOR FILE
-# ============================================================
 
 if uploaded_file is None:
 
@@ -203,11 +187,13 @@ if uploaded_file is None:
             "LM7805",
             "ESP32-WROOM"
         ],
+
         "manufacturer": [
             "STMicroelectronics",
             "Texas Instruments",
             "Espressif"
         ],
+
         "quantity": [
             2,
             5,
@@ -547,6 +533,7 @@ analysis_df["Risk Score"] = pd.to_numeric(
     errors="coerce"
 ).fillna(0)
 
+
 high_count = int(
     (
         analysis_df["Risk Level"]
@@ -556,6 +543,7 @@ high_count = int(
     ).sum()
 )
 
+
 medium_count = int(
     (
         analysis_df["Risk Level"]
@@ -564,6 +552,7 @@ medium_count = int(
         == "MEDIUM"
     ).sum()
 )
+
 
 low_count = int(
     (
@@ -627,6 +616,7 @@ c1, c2, c3, c4, c5 = st.columns(5)
 
 
 with c1:
+
     st.metric(
         "📦 Components",
         total_components
@@ -634,6 +624,7 @@ with c1:
 
 
 with c2:
+
     st.metric(
         "🔴 High Risk",
         high_count
@@ -641,6 +632,7 @@ with c2:
 
 
 with c3:
+
     st.metric(
         "🟡 Medium Risk",
         medium_count
@@ -648,6 +640,7 @@ with c3:
 
 
 with c4:
+
     st.metric(
         "🟢 Low Risk",
         low_count
@@ -655,6 +648,7 @@ with c4:
 
 
 with c5:
+
     st.metric(
         f"{health_icon} BOM Health",
         f"{health_score}/100"
@@ -839,17 +833,25 @@ with dashboard_tab:
 
         if level == "HIGH":
             icon = "🔴"
+
         elif level == "MEDIUM":
             icon = "🟡"
+
         else:
             icon = "🟢"
+
 
         col1, col2, col3, col4 = st.columns(
             [0.5, 3, 2, 2]
         )
 
+
         with col1:
-            st.write(f"**{rank}**")
+
+            st.write(
+                f"**{rank}**"
+            )
+
 
         with col2:
 
@@ -861,11 +863,13 @@ with dashboard_tab:
                 str(row["Category"])
             )
 
+
         with col3:
 
             st.write(
                 f"**Risk:** {level}"
             )
+
 
         with col4:
 
@@ -888,6 +892,7 @@ with dashboard_tab:
     st.write(
         "Search and filter individual components."
     )
+
 
     filter_col1, filter_col2, filter_col3 = st.columns(
         [2, 1, 1]
@@ -972,6 +977,7 @@ with dashboard_tab:
 
 
     display_df = filtered_df.copy()
+
 
     if not display_df.empty:
 
@@ -1070,6 +1076,7 @@ with recommendation_tab:
 
             col1, col2, col3 = st.columns(3)
 
+
             with col1:
 
                 st.metric(
@@ -1077,12 +1084,14 @@ with recommendation_tab:
                     part_number
                 )
 
+
             with col2:
 
                 st.metric(
                     "Compatibility",
                     f"{compatibility}%"
                 )
+
 
             with col3:
 
@@ -1099,7 +1108,11 @@ with recommendation_tab:
                         100,
                         max(
                             0,
-                            int(float(compatibility))
+                            int(
+                                float(
+                                    compatibility
+                                )
+                            )
                         )
                     ) / 100
                 )

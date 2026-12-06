@@ -24,11 +24,11 @@ component_db["part_number"] = (
     .str.strip()
 )
 
+
 def find_best_substitute(component):
 
     specs = component.get("electrical_specs", {})
 
-    # Target component identity
     target_part = str(
         component.get("part_number", "")
     ).strip()
@@ -45,19 +45,10 @@ def find_best_substitute(component):
         specs.get("tolerance", "")
     ).strip()
 
-    # Find substitute group
-    target_group = ""
+    # ---------------------------------------------------------
+    # Parse target electrical specifications
+    # ---------------------------------------------------------
 
-    target_match = component_db[
-        component_db["part_number"].str.upper()
-        == target_part.upper()
-    ]
-
-    if not target_match.empty:
-        target_group = str(
-            target_match.iloc[0]["substitute_group"]
-        ).strip()
-    
     try:
         target_voltage = float(
             str(specs.get("voltage", "0V"))
@@ -68,6 +59,7 @@ def find_best_substitute(component):
         target_voltage = 0.0
 
     try:
+
         current_value = (
             str(specs.get("current", "0mA"))
             .strip()
@@ -75,31 +67,52 @@ def find_best_substitute(component):
         )
 
         if current_value.endswith("MA"):
+
             target_current = (
-                float(current_value.replace("MA", ""))
+                float(
+                    current_value.replace("MA", "")
+                )
                 / 1000
             )
 
         elif current_value.endswith("A"):
+
             target_current = float(
                 current_value.replace("A", "")
             )
 
         else:
-            target_current = float(current_value)
+
+            target_current = float(
+                current_value
+            )
 
     except (ValueError, TypeError):
+
         target_current = 0.0
 
-    
+    target_group = ""
+
+    target_match = component_db[
+        component_db["part_number"].str.upper()
+        == target_part.upper()
+    ]
+
+    if not target_match.empty:
+
+        target_group = str(
+            target_match.iloc[0]["substitute_group"]
+        ).strip()
 
     candidates = component_db.copy()
 
+    # Remove original component
     candidates = candidates[
         candidates["part_number"].str.upper()
         != target_part.upper()
     ]
 
+    # Restrict to same substitute group
     if target_group:
 
         candidates = candidates[
@@ -110,22 +123,20 @@ def find_best_substitute(component):
             == target_group.lower()
         ]
 
-
     print("\nDEBUG SUBSTITUTE GROUP:")
     print(target_group)
 
     print("DEBUG CANDIDATES:")
-    print(candidates["part_number"].tolist())
+    print(
+        candidates["part_number"].tolist()
+    )
 
-    best_component = None
-    best_score = -1
+    ranked_alternatives = []
 
     for _, candidate in candidates.iterrows():
 
-        similarity_scores = []
         reasons = []
-        voltage_similarity = 0.0
-        current_similarity = 0.0
+
         candidate_category = str(
             candidate["category"]
         ).strip()
@@ -138,29 +149,18 @@ def find_best_substitute(component):
             candidate["tolerance"]
         ).strip()
 
-        category_similarity = (
-            1.0
-            if candidate_category.lower()
+        same_category = (
+            candidate_category.lower()
             == target_category.lower()
-            else 0.0
         )
 
-        similarity_scores.append(category_similarity)
-
-        if category_similarity == 1.0:
-            reasons.append("Same category")
-
-        package_similarity = (
-            1.0
-            if candidate_package.lower()
-            == target_package.lower()
-            else 0.0
+        package_match = (
+            candidate_package.upper()
+            == target_package.upper()
         )
 
-        similarity_scores.append(package_similarity)
-
-        if package_similarity == 1.0:
-            reasons.append("Same package")
+        voltage_compatible = False
+        voltage_similarity = 0.0
 
         try:
 
@@ -170,28 +170,27 @@ def find_best_substitute(component):
 
             if target_voltage > 0:
 
+                voltage_difference = abs(
+                    candidate_voltage
+                    - target_voltage
+                )
+
                 voltage_similarity = (
-                    1
-                    / (
-                        1
-                        + abs(
-                            candidate_voltage
-                            - target_voltage
-                        )
-                    )
+                    1.0
+                    if voltage_difference <= 0.5
+                    else 0.0
                 )
 
-                similarity_scores.append(
-                    voltage_similarity
+                voltage_compatible = (
+                    voltage_difference <= 0.5
                 )
-
-                if voltage_similarity == 1.0:
-                    reasons.append(
-                        "Matching voltage"
-                    )
 
         except (ValueError, TypeError):
+
             pass
+
+        current_compatible = False
+        current_similarity = 0.0
 
         try:
 
@@ -210,93 +209,179 @@ def find_best_substitute(component):
                     1
                     / (
                         1
-                        + current_difference
-                        / target_current
+                        + (
+                            current_difference
+                            / target_current
+                        )
                     )
                 )
 
-                similarity_scores.append(
-                    current_similarity
+                current_compatible = (
+                    current_difference
+                    <= target_current * 0.10
                 )
-
-                if current_similarity == 1.0:
-                    reasons.append(
-                        "Matching current"
-                    )
 
         except (ValueError, TypeError):
+
             pass
 
-        tolerance_similarity = (
-            1.0
-            if candidate_tolerance
+        same_tolerance = (
+            candidate_tolerance
             == target_tolerance
-            else 0.0
         )
 
-        similarity_scores.append(
-            tolerance_similarity
-        )
+        electrical_points = 0
+        electrical_total = 0
 
-        if tolerance_similarity == 1.0:
-            reasons.append(
-                "Matching tolerance"
-            )
+        if voltage_compatible:
 
-        if similarity_scores:
+            electrical_points += 1
 
-            similarity = (
-                sum(similarity_scores)
-                / len(similarity_scores)
+        electrical_total += 1
+
+        if current_compatible:
+
+            electrical_points += 1
+
+        electrical_total += 1
+
+        if same_tolerance:
+
+            electrical_points += 1
+
+        electrical_total += 1
+
+        if electrical_total > 0:
+
+            electrical_score = (
+                electrical_points
+                / electrical_total
             )
 
         else:
 
-            similarity = 0.0
+            electrical_score = 0.0
 
-        score = round(
-            similarity * 100,
-            2
-        )
+        if package_match:
 
-        if score > best_score:
+            physical_score = 1.0
 
-            best_score = score
+            final_score = round(
+                electrical_score * 100,
+                1
+            )
 
-            best_component = {
+            if electrical_score >= 0.90:
 
-                "part_number":
-                    candidate["part_number"],
+                alternative_type = (
+                    "Exact Drop-In"
+                )
 
-                "score":
-                    score,
+            else:
 
-                "reason":
-                    ", ".join(reasons),
+                alternative_type = (
+                    "Minor Spec Adjustment Required"
+                )
 
-                "same_category":
-                    category_similarity == 1.0,
+            reasons.append(
+                f"Exact package match ({target_package})"
+            )
 
-                "same_package":
-                    package_similarity == 1.0,
+        else:
 
-                "voltage_similarity":
-                    voltage_similarity
-                    if "voltage_similarity"
-                    in locals()
-                    else 0.0,
+            physical_score = 0.0
 
-                "current_similarity":
-                    current_similarity
-                    if "current_similarity"
-                    in locals()
-                    else 0.0,
+            final_score = min(
+                round(
+                    electrical_score * 100,
+                    1
+                ),
+                50.0
+            )
 
-                "same_tolerance":
-                    tolerance_similarity == 1.0
-            }
+            alternative_type = (
+                "Requires PCB Redesign"
+            )
 
-    if best_component is None:
+            reasons.append(
+                f"Package mismatch "
+                f"({target_package} vs "
+                f"{candidate_package})"
+            )
+
+        if voltage_compatible:
+
+            reasons.append(
+                "Matching voltage"
+            )
+
+        if current_compatible:
+
+            reasons.append(
+                "Matching current"
+            )
+
+        if same_tolerance:
+
+            reasons.append(
+                "Matching tolerance"
+            )
+
+        if same_category:
+
+            reasons.append(
+                "Same category"
+            )
+
+        ranked_alternatives.append({
+
+            "part_number":
+                candidate["part_number"],
+
+            "compatibility_percentage":
+                final_score,
+
+            "electrical_compatibility":
+                round(
+                    electrical_score * 100,
+                    1
+                ),
+
+            "physical_compatibility":
+                round(
+                    physical_score * 100,
+                    1
+                ),
+
+            "alternative_type":
+                alternative_type,
+
+            "reason":
+                ", ".join(reasons),
+
+            "why_recommended":
+                ", ".join(reasons),
+
+            "same_category":
+                same_category,
+
+            "same_package":
+                package_match,
+
+            "voltage_compatible":
+                voltage_compatible,
+
+            "current_compatible":
+                current_compatible,
+
+            "same_tolerance":
+                same_tolerance,
+
+            "engineering_validation_required":
+                True
+        })
+
+    if not ranked_alternatives:
 
         return {
 
@@ -307,49 +392,34 @@ def find_best_substitute(component):
                 0,
 
             "alternative_type":
-                "No Suitable Alternative",
+                "Architecture Pivot / Redesign Required",
 
             "reason":
-                "No compatible substitute found.",
+                "No pin-compatible or functional alternative found.",
+
+            "why_recommended":
+                "No pin-compatible or functional alternative found.",
+
+            "ranked_alternatives":
+                [],
 
             "engineering_validation_required":
                 True
         }
 
-
-    potential_drop_in = (
-        best_component.get("same_package", False)
-        and best_component.get("voltage_compatible", False)
-        and best_component.get("current_compatible", False)
-        and best_component.get("same_tolerance", False)
-        and best_score >= 90
+    ranked_alternatives.sort(
+        key=lambda x: (
+            x["compatibility_percentage"],
+            x["same_package"],
+            x["electrical_compatibility"]
+        ),
+        reverse=True
     )
 
-    if potential_drop_in:
+    best_component = (
+        ranked_alternatives[0]
+    )
 
-        recommendation_type = (
-            "Potential Drop-in Candidate"
-        )
-
-    elif best_score >= 70:
-
-        recommendation_type = (
-            "Minor Redesign Candidate"
-        )
-
-    elif best_score > 0:
-
-        recommendation_type = (
-            "Redesign Candidate"
-        )
-
-    else:
-
-        recommendation_type = (
-            "No Suitable Alternative"
-        )
-
-    
     return {
 
         "best_alternative":
@@ -357,16 +427,43 @@ def find_best_substitute(component):
                 "part_number"
             ],
 
+        "part_number":
+            best_component[
+                "part_number"
+            ],
+
         "compatibility_percentage":
-            best_score,
+            best_component[
+                "compatibility_percentage"
+            ],
 
         "alternative_type":
-            recommendation_type,
+            best_component[
+                "alternative_type"
+            ],
 
         "reason":
             best_component[
                 "reason"
             ],
+
+        "why_recommended":
+            best_component[
+                "why_recommended"
+            ],
+
+        "electrical_compatibility":
+            best_component[
+                "electrical_compatibility"
+            ],
+
+        "physical_compatibility":
+            best_component[
+                "physical_compatibility"
+            ],
+
+        "ranked_alternatives":
+            ranked_alternatives,
 
         "engineering_validation_required":
             True
